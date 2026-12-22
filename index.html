@@ -194,7 +194,7 @@ const live=()=>S.liveShops!=null;
 function daysLeft(){ if(!S.paidThrough)return 0; return Math.max(0,Math.ceil((S.paidThrough-Date.now())/86400000)); }
 function listedLive(){ return S.myListed && daysLeft()>0; }   // <-- the auto-lock, client side
 function sourceBrands(){
-  let src=(S.liveRanked&&S.liveRanked.length)?S.liveRanked.map(x=>({id:x.id,nm:x.name,cat:x.category||'Maker',good:x.products||'',price:x.price_from||0,unit:x.unit||'',cover:x.coverage||'',web:x.website,ig:x.instagram,wa:x.whatsapp,rank:x.rank_score||0,newShops:x.new_shops||0})):BRANDS;
+  let src=(S.liveRanked&&S.liveRanked.length)?S.liveRanked.map(x=>({id:x.id,nm:x.name,cat:x.category||'Maker',good:x.products||'',price:x.price_from||0,unit:x.unit||'',cover:x.coverage||'',web:x.website,ig:x.instagram,wa:x.whatsapp,rank:x.rank_score||0,newShops:x.new_shops||0})):(LIVE?[]:BRANDS); // on the live site: only makers who really listed
   if(listedLive())src=[{id:'mine',nm:(S.brand&&S.brand.name)||'Your Brand',cat:(S.brand&&S.brand.cat)||'Maker',good:(S.brand&&S.brand.good)||'',price:(S.brand&&S.brand.price)||0,unit:'',cover:(S.brand&&S.brand.cover)||'',mine:true,rank:S.returns?Math.round(S.returns.connects*3+S.returns.orders*3+10):8,newShops:S.returns?S.returns.newShops:0}].concat(src);
   return src;
 }
@@ -203,25 +203,25 @@ function render(){
   const sc=S.screen||'wall';
   document.getElementById('back').disabled=!(S.hist&&S.hist.length);
   document.getElementById('scr').innerHTML=({wall:vWall,brands:vBrands,listing:vListing,join:vJoin,returns:vReturns,owner:vOwner,finance:vFinance,financeitem:vFinanceItem,chain:vChain,anchor:vAnchor,model:vModel}[sc]||vWall)();
-  if(sc==='wall')startTicker();else stopTicker();
+  if(sc==='wall'&&!LIVE)startTicker();else stopTicker();
   wire();
 }
 
 function vWall(){
-  const joined=(live()?S.liveShops:NET.joined);
-  const makers=(S.liveRanked?S.liveRanked.length:BRANDS.length)+(listedLive()?1:0);
+  const joined=(live()?S.liveShops:LIVE?0:NET.joined);
+  const makers=(S.liveRanked?S.liveRanked.length:LIVE?0:BRANDS.length)+(listedLive()?1:0);
   return `
   <div class="hero"><div class="st">✦ VIWANDA</div>
     <h2>Meet the makers. Refill your shop.</h2>
     <p>The home for Kenya’s brands — find who makes what, and deal direct.</p></div>
-  <div class="modebar ${live()?'live':'demo'}"><span class="dot"></span>${live()?'live · connected to Polaris':'demo data · add your Supabase in config.js to go live'}</div>
+  <div class="modebar ${live()?'live':'demo'}"><span class="dot"></span>${live()?'live · connected to Polaris':(LIVE?'connecting…':'demo data · add your Supabase in config.js to go live')}</div>
   <div class="counters">
     <div class="ct a"><div class="n">${fmt(joined)}</div><div class="l">shops ${live()?'(live)':''}</div></div>
     <div class="ct b"><div class="n">${makers}</div><div class="l">makers listed</div></div>
     <div class="ct c"><div class="n">${CATS.length}</div><div class="l">categories</div></div>
   </div>
-  <div class="sub">Live on Polaris</div>
-  <div style="background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:4px 14px;min-height:46px"><div id="ticker"></div></div>
+  ${LIVE?'<a class="btn act" style="text-decoration:none;display:block;text-align:center" href="/stock/">📦 Say what you need, get prices</a><div class="fine">Free for shops. Makers who sell it send you their price.</div>':`<div class="sub">Live on Polaris</div>
+  <div style="background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:4px 14px;min-height:46px"><div id="ticker"></div></div>`}
   <div class="doors">
     <button class="door" data-go="brands"><div class="di">🏭</div><div><b>Makers</b><small>Browse & stock direct</small></div><div class="dg">›</div></button>
     <button class="door" data-go="finance"><div class="di">🏦</div><div><b>Finance</b><small>Fund the stock</small></div><div class="dg">›</div></button>
@@ -245,7 +245,8 @@ function vBrands(){
   <div class="chips">${cats.map(c=>`<button class="chip ${S.cat===c?'on':''}" data-cat="${c}">${c}</button>`).join('')}</div>
   <div class="sortrow"><button class="${S.sort==='pop'?'on':''}" data-sort="pop">★ Most popular</button><button class="${S.sort==='price'?'on':''}" data-sort="price">KES Lowest price</button></div>
   <button class="btn act" data-go="join">+ List your brand (makers)</button>
-  <div class="sub">${list.length} makers</div>
+  <div class="sub">${list.length} maker${list.length===1?'':'s'}</div>
+  ${LIVE&&!list.length?'<div class="status">No maker has listed yet. Say what you need and K3 looks for one, then keeps your ask open for 7 days.</div><a class="btn act" style="text-decoration:none;display:block;text-align:center" href="/stock/">📦 Say what you need</a>':''}
   ${list.map(b=>`<button class="card" data-s="${(b.nm+' '+b.cat+' '+(b.good||'')).toLowerCase()}" ${b.mine?'':'data-brand="'+b.id+'"'}>
     <div class="r1"><div class="av" style="background:#141b29">${(b.nm||'?')[0]}</div>
     <div class="nm"><b>${b.nm}</b><small>${b.cat}${b.cover?' · '+b.cover.split(' · ')[0]:''}</small></div>
@@ -256,9 +257,9 @@ function vBrands(){
 }
 
 function vListing(){
-  const all=sourceBrands(); const b=all.find(x=>x.id===S.brandId)||all[0];
+  const all=sourceBrands(); const b=all.find(x=>x.id===S.brandId)||all[0]; if(!b)return vBrands();
   L_event(b.id,'view');
-  const wa='https://wa.me/?text='+encodeURIComponent('Habari '+b.nm+' — I run a shop and found you on Viwanda. I’d like to stock your products directly. Tunaweza kuongea?');
+  const num=String(b.wa||'').replace(/\D/g,'').slice(-9), wa='https://wa.me/'+(num.length===9?'254'+num:'')+'?text='+encodeURIComponent('Habari '+b.nm+' — I run a shop and found you on Viwanda. I’d like to stock your products directly. Tunaweza kuongea?');
   return `
   <div class="eyebrow">${b.cat}</div>
   <h1 style="margin-bottom:4px">${b.nm}</h1>
@@ -291,7 +292,7 @@ function vJoin(){
     <div class="eyebrow">Your slot · live</div>
     <h1>You’re live to the network.</h1>
     <div class="status">✓ ${(S.brand&&S.brand.name)||'Your Brand'} is listed. ${daysLeft()<=3?'<b>Expires in '+daysLeft()+' days — renew soon so you don’t drop off.</b>':'Expires in <b>'+daysLeft()+' days</b>.'}</div>
-    <div class="box"><div class="kv"><span>Listing fee</span><b>KES ${fmt(FEE)} / month</b></div><div class="kv"><span>Reach</span><b>${fmt(live()?S.liveShops:NET.joined)} shops</b></div><div class="kv"><span>New shops reached</span><b>${S.returns?S.returns.newShops:0}</b></div></div>
+    <div class="box"><div class="kv"><span>Listing fee</span><b>KES ${fmt(FEE)} / month</b></div><div class="kv"><span>Reach</span><b>${fmt(live()?S.liveShops:LIVE?0:NET.joined)} shops</b></div><div class="kv"><span>New shops reached</span><b>${S.returns?S.returns.newShops:0}</b></div></div>
     <button class="btn pay" data-submit="renew">Renew my slot →</button>
     <button class="btn ghost" data-go="returns">See my returns →</button>
     ${!live()?`<button class="link" data-expire="1">⏩ (demo) fast-forward to expiry — test the auto-lock</button>`:''}`;
@@ -352,7 +353,7 @@ function vReturns(){
 function vOwner(){
   // honest platform performance — data rates Viwanda, for Koome to see what to improve
   const st=S.liveStats;
-  const liveMk=st?st.live_makers:BRANDS.length;
+  const liveMk=st?st.live_makers:LIVE?0:BRANDS.length;
   const lapsed=st?st.lapsed_makers:4;
   const retention=Math.round(liveMk/(liveMk+lapsed)*100);
   const prog=Math.round(liveMk/2000*100);
@@ -500,5 +501,6 @@ if(!S.seenTour){ S.tourStep=0; renderTour(); }
 })();
 if('serviceWorker' in navigator){ window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});}); }
 </script>
+<script src="/k3pop.js" defer></script>
 </body>
 </html>

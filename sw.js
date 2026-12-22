@@ -1,5 +1,5 @@
 /* Viwanda service worker — offline shell, network-first for own origin */
-const CACHE = "viwanda-v2";
+const CACHE = "viwanda-v3";
 const SHELL = [
   "./", "./index.html", "./config.js", "./manifest.webmanifest",
   "./icons/icon-192.png", "./icons/icon-512.png"

@@ -138,22 +138,10 @@
 <script>
 const CFG=(window.VIWANDA_CFG||{});
 const FEE=CFG.listingFee||1500;
-const LIVE=!!(CFG.supabaseUrl&&CFG.supabaseKey);
-let sb=null; try{ if(LIVE&&window.supabase) sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey);}catch(e){}
+const LIVE=true; // only real makers and shops, always. If the server can't be reached the page says so.
+let sb=null; try{ if(CFG.supabaseUrl&&window.supabase) sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey);}catch(e){}
 const KEY='viwanda_app_v2';
-const NET={joined:40120};
 const CATS=['Oils & Fats','Flour & Grains','Sugar','Tea & Coffee','Beverages','Soap & Detergents','Confectionery','Dairy','Rice & Cereals','Spices'];
-const BRANDS=[
- {id:'bidco',nm:'Bidco Africa',cat:'Oils & Fats',good:'Kimbo · Elianto · Ushindi soap',price:4600,unit:'carton',cover:'Nationwide · Thika',web:'bidco-africa.com',ig:'bidcoafrica',wa:'1',rank:46,newShops:31,feat:true},
- {id:'pwani',nm:'Pwani Oil',cat:'Oils & Fats',good:'Fresh Fri · Salit · Sawa',price:5200,unit:'jerrican',cover:'Nairobi · Coast',web:'pwani.net',ig:'pwanioil',wa:'1',rank:41,newShops:27},
- {id:'unga',nm:'Unga Group',cat:'Flour & Grains',good:'Jogoo · Exe',price:1560,unit:'bale',cover:'Nairobi · nationwide',web:'unga.com',ig:'ungalimited',wa:'1',rank:38,newShops:24},
- {id:'kabras',nm:'Kabras Sugar',cat:'Sugar',good:'Kabras 50kg · 1kg',price:6400,unit:'bag',cover:'Nationwide · Kakamega',web:'westkenya.co.ke',ig:'kabrassugar',wa:'1',rank:33,newShops:19},
- {id:'ketepa',nm:'KETEPA',cat:'Tea & Coffee',good:'Ketepa Pride · Safari',price:2200,unit:'carton',cover:'Nationwide · Kericho',web:'ketepa.com',ig:'ketepatea',wa:'1',rank:29,newShops:16},
- {id:'kapa',nm:'Kapa Oil Refineries',cat:'Oils & Fats',good:'Rina · Chapa Mandashi',price:3900,unit:'carton',cover:'Nationwide',web:'kapa-oil.com',ig:'kapaoil',wa:'1',rank:27,newShops:14},
- {id:'kenafric',nm:'Kenafric Industries',cat:'Confectionery',good:'OYO · sweets · gum',price:1800,unit:'carton',cover:'Nationwide',web:'kenafricind.com',ig:'kenafric',wa:'1',rank:22,newShops:11},
- {id:'brookside',nm:'Brookside Dairy',cat:'Dairy',good:'Milk · Tuzo · yoghurt',price:1200,unit:'crate',cover:'Nairobi · Central',web:'brookside.co.ke',ig:'brooksidedairy',wa:'1',rank:20,newShops:9},
- {id:'capwell',nm:'Capwell Industries',cat:'Rice & Cereals',good:'Soko · Ndovu rice',price:2600,unit:'bale',cover:'Thika · Nairobi',web:'capwellindustries.com',ig:'sokomills',wa:'1',rank:16,newShops:7},
-];
 const BANKS=[
  {id:'coop',nm:'Co-operative Bank',prod:'Stock Finance / LPO',terms:'2.5% commission · base rate + 4%',note:'Finances stock & purchase orders; distributor finance.'},
  {id:'absa',nm:'Absa — Wezesha Stock',prod:'Unsecured LPO finance',terms:'Up to KES 12M · no tangible collateral',note:'Built for distributors and retailers to fund stock.'},
@@ -164,18 +152,16 @@ const BANKS=[
 const TOUR=[
  {n:'THE ESSENCE',h:'A home for Kenya’s makers.',p:'There is no platform built to put native Kenyan brands in front of the shops that sell them. Viwanda is that — a permanent e-expo of who makes what, owned by the makers, not the public sector.'},
  {n:'FOR SHOPS',h:'Find & stock direct.',p:'Browse by category, search who makes cooking oil or sugar, see their prices, coverage and socials — then message them directly. No middleman in the way.'},
- {n:'FOR MAKERS',h:'Get discovered. Pay KES 1,500.',p:'List your brand, products and links. Shops find you and reach out. You see exactly how many new shops you reached — so you know the 1,500 is worth it.'},
+ {n:'FOR MAKERS',h:'Get discovered. Pay KES 1,500.',p:'List your brand, products and links. Shops find you and reach out. You see exactly how many new shops you reached — so you know if the 1,500 is worth it.'},
  {n:'FAIR BY DESIGN',h:'You earn your rank.',p:'Nobody buys the top spot. Ranking comes from real outcomes — chats, orders, a full profile. The data rates everyone, honestly, including Viwanda itself.'},
- {n:'LAYER ZERO',h:'Makers + shops + banks.',p:'Shops run free on Polaris; makers pay to be found; banks finance the stock. A private union of Kenyan business — that’s layer zero, pointed at 3M/month.'},
+ {n:'LAYER ZERO',h:'Makers + shops + banks.',p:'Shops run free on Polaris; makers pay to be found; banks finance stock. Three sides of one trade, in one place.'},
 ];
 let tickTimer=null;
-const TK=['Mama Njeri viewed Bidco','Umoja connected with Unga','New shop joined · Ruiru','Four Ways ordered from Pwani','Kwa Mariam viewed KETEPA','Highway connected with Kabras'];
-function startTicker(){ stopTicker(); const push=()=>{const el=document.getElementById('ticker');if(!el){stopTicker();return;}el.insertAdjacentHTML('afterbegin',`<div class="tk" style="font-size:12.5px;padding:8px 0;border-bottom:1px solid var(--line)">${TK[Math.floor(Math.random()*TK.length)]}</div>`);while(el.children.length>4)el.removeChild(el.lastChild);}; push();push();push(); tickTimer=setInterval(push,2100); }
 function stopTicker(){if(tickTimer){clearInterval(tickTimer);tickTimer=null;}}
 
 async function L_shopCount(){ if(!sb)return null; try{const{data}=await sb.rpc('public_shop_count');return typeof data==='number'?data:null;}catch(e){return null;} }
 async function L_ranked(){ if(!sb)return null; try{const{data,error}=await sb.from('listings_ranked').select('*');if(error)return null;return data;}catch(e){return null;} }
-async function L_submit(p){ if(!sb)return {demo:true}; try{const{error}=await sb.from('payments').insert([Object.assign({status:'pending'},p)]);return{ok:!error,error:error&&error.message};}catch(e){return{error:String(e)};} }
+async function L_submit(p){ if(!sb)return {error:'No connection. Try again.'}; try{const{error}=await sb.from('payments').insert([Object.assign({status:'pending'},p)]);return{ok:!error,error:error&&error.message};}catch(e){return{error:String(e)};} }
 async function L_event(id,kind){ if(!sb)return; try{await sb.from('events').insert([{listing_id:id,kind:kind}]);}catch(e){} }
 async function L_stats(){ if(!sb)return null; try{const{data}=await sb.rpc('platform_stats');return data&&data[0]?data[0]:null;}catch(e){return null;} }
 
@@ -194,7 +180,7 @@ const live=()=>S.liveShops!=null;
 function daysLeft(){ if(!S.paidThrough)return 0; return Math.max(0,Math.ceil((S.paidThrough-Date.now())/86400000)); }
 function listedLive(){ return S.myListed && daysLeft()>0; }   // <-- the auto-lock, client side
 function sourceBrands(){
-  let src=(S.liveRanked&&S.liveRanked.length)?S.liveRanked.map(x=>({id:x.id,nm:x.name,cat:x.category||'Maker',good:x.products||'',price:x.price_from||0,unit:x.unit||'',cover:x.coverage||'',web:x.website,ig:x.instagram,wa:x.whatsapp,rank:x.rank_score||0,newShops:x.new_shops||0})):(LIVE?[]:BRANDS); // on the live site: only makers who really listed
+  let src=(S.liveRanked&&S.liveRanked.length)?S.liveRanked.map(x=>({id:x.id,nm:x.name,cat:x.category||'Maker',good:x.products||'',price:x.price_from||0,unit:x.unit||'',cover:x.coverage||'',web:x.website,ig:x.instagram,wa:x.whatsapp,rank:x.rank_score||0,newShops:x.new_shops||0})):[]; // on the live site: only makers who really listed
   if(listedLive())src=[{id:'mine',nm:(S.brand&&S.brand.name)||'Your Brand',cat:(S.brand&&S.brand.cat)||'Maker',good:(S.brand&&S.brand.good)||'',price:(S.brand&&S.brand.price)||0,unit:'',cover:(S.brand&&S.brand.cover)||'',mine:true,rank:S.returns?Math.round(S.returns.connects*3+S.returns.orders*3+10):8,newShops:S.returns?S.returns.newShops:0}].concat(src);
   return src;
 }
@@ -203,18 +189,18 @@ function render(){
   const sc=S.screen||'wall';
   document.getElementById('back').disabled=!(S.hist&&S.hist.length);
   document.getElementById('scr').innerHTML=({wall:vWall,brands:vBrands,listing:vListing,join:vJoin,returns:vReturns,owner:vOwner,finance:vFinance,financeitem:vFinanceItem,chain:vChain,anchor:vAnchor,model:vModel}[sc]||vWall)();
-  if(sc==='wall'&&!LIVE)startTicker();else stopTicker();
+  stopTicker();
   wire();
 }
 
 function vWall(){
-  const joined=(live()?S.liveShops:LIVE?0:NET.joined);
-  const makers=(S.liveRanked?S.liveRanked.length:LIVE?0:BRANDS.length)+(listedLive()?1:0);
+  const joined=(live()?S.liveShops:0);
+  const makers=(S.liveRanked?S.liveRanked.length:0)+(listedLive()?1:0);
   return `
   <div class="hero"><div class="st">✦ VIWANDA</div>
     <h2>Meet the makers. Refill your shop.</h2>
     <p>The home for Kenya’s brands — find who makes what, and deal direct.</p></div>
-  <div class="modebar ${live()?'live':'demo'}"><span class="dot"></span>${live()?'live · connected to Polaris':(LIVE?'connecting…':'demo data · add your Supabase in config.js to go live')}</div>
+  <div class="modebar ${live()?'live':'demo'}"><span class="dot"></span>${live()?'live · connected to Polaris':(S.off?'No connection. Numbers show when it is back':'connecting…')}</div>
   <div class="counters">
     <div class="ct a"><div class="n">${fmt(joined)}</div><div class="l">shops ${live()?'(live)':''}</div></div>
     <div class="ct b"><div class="n">${makers}</div><div class="l">makers listed</div></div>
@@ -229,7 +215,7 @@ function vWall(){
   ${listedLive()
     ? `<button class="btn ghost" data-go="returns">📈 Your returns · ${daysLeft()} days left</button>`
     : `<button class="btn act" data-go="join">List your brand · KES ${fmt(FEE)}/mo →</button>`}
-  <div class="fine">A private union of Kenyan makers — independent, searchable, growing. <button class="link" data-go="model" style="margin:0">The 3M plan →</button></div>`;
+  <div class="fine">A private union of Kenyan makers — independent, searchable, growing. <a class="link" style="margin:0" href="/terms/">Rules</a> · <a class="link" style="margin:0" href="/privacy/">Privacy</a></div>`;
 }
 
 function vBrands(){
@@ -253,7 +239,7 @@ function vBrands(){
     ${b.feat?'<span class="pill warm">featured</span>':(b.mine?'<span class="pill ok">you</span>':'')}</div>
     <div class="r2"><span class="tag">${b.good?b.good.split(' · ')[0]:b.cat}</span>${b.price?`<span class="tag">from KES ${fmt(b.price)}</span>`:''}<span class="rank">★ ${b.rank||0}</span></div>
   </button>`).join('')}
-  <div class="fine">★ rank = outcomes + response + profile + recency (FindRight formula). ${live()?'Only paid, unexpired makers show — the database locks the rest automatically.':'Demo makers; on live only paid, unexpired slots show.'}</div>`;
+  <div class="fine">★ rank = outcomes + response + profile + recency (FindRight formula). ${'Only makers with a paid, current listing show.'}</div>`;
 }
 
 function vListing(){
@@ -263,7 +249,7 @@ function vListing(){
   return `
   <div class="eyebrow">${b.cat}</div>
   <h1 style="margin-bottom:4px">${b.nm}</h1>
-  <div style="margin-bottom:10px"><span class="pill ok">verified · pays monthly</span> <span class="rank" style="margin-left:6px">★ ${b.rank||0}</span></div>
+  <div style="margin-bottom:10px"><span class="pill ok">paid listing</span> <span class="rank" style="margin-left:6px">★ ${b.rank||0}</span></div>
   <div class="box">
     ${b.good?`<div class="kv"><span>Products</span><b>${b.good}</b></div>`:''}
     ${b.price?`<div class="kv"><span>From</span><b>KES ${fmt(b.price)}${b.unit?' / '+b.unit:''}</b></div>`:''}
@@ -275,8 +261,8 @@ function vListing(){
     ${b.ig?`<a class="soc" target="_blank" rel="noopener" href="https://instagram.com/${b.ig}">📸 @${b.ig}</a>`:''}
   </div>
   <a class="btn pay" target="_blank" rel="noopener" href="${wa}" data-connect="${b.id}">💬 Message ${b.nm} directly</a>
-  <button class="btn act" data-go="finance">Order on credit &amp; finance it →</button>
-  <div class="fine">Shops want makers direct — makers want shops. Viwanda opens the line; the banks fund the stock.</div>
+  <button class="btn act" data-go="finance">See banks that finance stock →</button>
+  <div class="fine">Shops want makers direct — makers want shops. Viwanda opens the line.</div>
   <button class="link" data-go="brands">← All makers</button>`;
 }
 
@@ -292,15 +278,13 @@ function vJoin(){
     <div class="eyebrow">Your slot · live</div>
     <h1>You’re live to the network.</h1>
     <div class="status">✓ ${(S.brand&&S.brand.name)||'Your Brand'} is listed. ${daysLeft()<=3?'<b>Expires in '+daysLeft()+' days — renew soon so you don’t drop off.</b>':'Expires in <b>'+daysLeft()+' days</b>.'}</div>
-    <div class="box"><div class="kv"><span>Listing fee</span><b>KES ${fmt(FEE)} / month</b></div><div class="kv"><span>Reach</span><b>${fmt(live()?S.liveShops:LIVE?0:NET.joined)} shops</b></div><div class="kv"><span>New shops reached</span><b>${S.returns?S.returns.newShops:0}</b></div></div>
+    <div class="box"><div class="kv"><span>Listing fee</span><b>KES ${fmt(FEE)} / month</b></div><div class="kv"><span>Reach</span><b>${fmt(live()?S.liveShops:0)} shops</b></div><div class="kv"><span>New shops reached</span><b>${S.returns?S.returns.newShops:0}</b></div></div>
     <button class="btn pay" data-submit="renew">Renew my slot →</button>
-    <button class="btn ghost" data-go="returns">See my returns →</button>
-    ${!live()?`<button class="link" data-expire="1">⏩ (demo) fast-forward to expiry — test the auto-lock</button>`:''}`;
+    <button class="btn ghost" data-go="returns">See my returns →</button>`;
   if(S.payPending)return `
     <div class="eyebrow">Submitted ✓</div>
     <h1>Karibu! We’ve got your brand.</h1>
     <div class="status warn">${CFG.paybill?('Got code <b>'+S.payPending+'</b>. We match it to the actual M-Pesa payment before you go live — a code that doesn’t match a real payment won’t activate anything.'):'We’ll reach you shortly to activate your listing and sort payment — any way that works for you. Once it’s set you’re visible for 30 days.'}</div>
-    ${!live()?`<button class="btn pay" data-democonfirm="1">Simulate activation (demo)</button>`:''}
     <button class="btn ghost" data-go="wall">← Home</button>
     <div class="fine">Viwanda isn’t tied to any one money rail — and we’ll never cut you off wrongly.</div>`;
   return `
@@ -353,9 +337,9 @@ function vReturns(){
 function vOwner(){
   // honest platform performance — data rates Viwanda, for Koome to see what to improve
   const st=S.liveStats;
-  const liveMk=st?st.live_makers:LIVE?0:BRANDS.length;
-  const lapsed=st?st.lapsed_makers:4;
-  const retention=Math.round(liveMk/(liveMk+lapsed)*100);
+  const liveMk=st?st.live_makers:0;
+  const lapsed=st?st.lapsed_makers:0;
+  const retention=liveMk+lapsed?Math.round(liveMk/(liveMk+lapsed)*100):0;
   const prog=Math.round(liveMk/2000*100);
   return `
   <div class="eyebrow">Owner · the data rates Viwanda</div>
@@ -375,17 +359,17 @@ function vOwner(){
     <div class="kv"><span>Next feature by data</span><b>show makers which shops</b></div>
   </div>
   <div class="why"><b>Why this view exists:</b> a maker renews when Viwanda delivered. So the number to defend is renewal rate — if it dips, the product isn’t proving itself and no amount of selling fixes it. Build what raises it.</div>
-  <button class="link" data-go="wall">← Home</button>`;
+  <button class="link" data-go="model">The 3M plan →</button> <button class="link" data-go="wall">← Home</button>`;
 }
 
 function vFinance(){
   return `
   <div class="eyebrow">Viwanda · finance desk</div>
-  <h1>Real banks fund the stock.</h1>
-  <p class="lead">Live stock-finance facilities. Viwanda hands them a scored chain instead of a blind one.</p>
+  <h1>Banks that finance stock.</h1>
+  <p class="lead">What these banks advertise to the public. You apply to the bank yourself, and the bank decides.</p>
   ${BANKS.map(b=>`<button class="card" data-bank="${b.id}"><div class="r1"><div class="av" style="background:#2d3d8f">${b.nm[0]}</div><div class="nm"><b>${b.nm}</b><small>${b.prod}</small></div><div class="dg" style="color:var(--mut2);font-size:18px">›</div></div></button>`).join('')}
-  <div class="why"><b>Why a bank partners with us:</b> Viwanda owns no payment rail — your channel collects the fees and finances the stock. No Safaricom in your middle. Neutral infrastructure, yours to build on.</div>
-  <div class="fine">Real, publicly advertised facilities; terms indicative. <button class="link" data-go="anchor" style="margin:0">Why banks lend to the anchor →</button></div>`;
+  <div class="why"><b>Not partners.</b> These banks are listed from public information. They have not joined or approved Viwanda, and K3 earns nothing if you go to them.</div>
+  <div class="fine">Terms change. Ask the bank for today's. <button class="link" data-go="anchor" style="margin:0">Why banks lend to the anchor →</button></div>`;
 }
 function vFinanceItem(){
   const b=BANKS.find(x=>x.id===S.bankId)||BANKS[0];
@@ -394,7 +378,7 @@ function vFinanceItem(){
   <h1 style="margin-bottom:4px">${b.nm}</h1>
   <div style="margin-bottom:10px"><span class="pill ok">${b.prod}</span></div>
   <div class="box"><div class="kv"><span>Facility</span><b>${b.prod}</b></div><div class="kv"><span>Terms</span><b>${b.terms}</b></div></div>
-  <div class="why"><b>Where Viwanda fits:</b> ${b.note} The bank wants one bankable anchor, not 10,000 dukas. Viwanda hands it the anchor; Polaris scores the shops underneath.</div>
+  <div class="why"><b>Where Viwanda fits:</b> ${b.note} The bank wants one bankable anchor, not 10,000 dukas. That is the idea Viwanda is building towards. It isn't running yet.</div>
   <button class="link" data-go="chain">See the chain →</button>
   <button class="link" data-go="finance" style="margin-left:16px">← Banks</button>`;
 }
@@ -444,7 +428,6 @@ function renderTour(){
   const pv=document.getElementById('tprev'); if(pv)pv.onclick=()=>{S.tourStep=i-1;save();renderTour();};
 }
 
-function demoReturns(){ return {views:Math.floor(Math.random()*40)+22,connects:Math.floor(Math.random()*9)+4,orders:Math.floor(Math.random()*5)+1,newShops:Math.floor(Math.random()*6)+2}; }
 /* rail-neutral: paybill set -> M-Pesa + code; no paybill -> submit & we reach you */
 function payBlock(action){
   if(CFG.paybill){
@@ -475,7 +458,6 @@ async function doSubmit(kind){
   if(res&&res.error&&st)st.innerHTML='<div class="status bad">Saved, but server said: '+res.error+'</div>';
   save(); go('join');
 }
-function demoConfirm(){ S.myListed=true; S.paidThrough=Date.now()+30*86400000; S.payPending=null; S.returns={views:0,connects:0,orders:0,newShops:0}; save(); go('returns'); }
 
 function wire(){
   const bs=document.getElementById('bsearch'); if(bs)bs.oninput=()=>{const q=bs.value.toLowerCase();document.querySelectorAll('[data-s]').forEach(c=>{c.style.display=c.dataset.s.indexOf(q)>-1?'':'none';});};
@@ -487,14 +469,13 @@ function wire(){
   document.querySelectorAll('[data-connect]').forEach(b=>b.addEventListener('click',()=>{L_event(b.dataset.connect,'connect');}));
   const ao=document.getElementById('avgorder'); if(ao)ao.onchange=()=>{S.avgOrder=parseInt((ao.value||'').replace(/\D/g,''))||0;save();render();};
   document.querySelectorAll('[data-submit]').forEach(b=>b.onclick=()=>doSubmit(b.dataset.submit));
-  document.querySelectorAll('[data-democonfirm]').forEach(b=>b.onclick=()=>demoConfirm());
   document.querySelectorAll('[data-expire]').forEach(b=>b.onclick=()=>{S.paidThrough=Date.now()-1000;save();go('join');});
 }
 
 render();
 if(!S.seenTour){ S.tourStep=0; renderTour(); }
 (async()=>{
-  const n=await L_shopCount(); if(n!=null)S.liveShops=n;
+  const n=await L_shopCount(); if(n!=null){S.liveShops=n;S.off=0}else S.off=1;
   const rk=await L_ranked(); if(rk)S.liveRanked=rk;
   const stt=await L_stats(); if(stt)S.liveStats=stt;
   save(); render();
